@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+venv/
+env/
+
+# Environment & Secrets
+.env
+.env.*
+*.pem
+*.key
+
+# PlatformIO / Arduino build artifacts
+.pio/
+build/
+*.bin
+*.elf
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VeloGuard IoT — Vehicle Tracking &amp; Theft Prevention</title>
+  <link rel="icon" type="image/svg+xml" href="/logo.svg" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <style>
+    :root {
+      --bg: #f4f6f8;
+      --surface: #ffffff;
+      --surface-muted: #f8fafc;
+      --border: #e2e8f0;
+      --text: #111827;
+      --muted: #4b5563;
+      --subtle: #6b7280;
+      --primary: #0f766e;
+      --primary-hover: #115e59;
+      --emerald: #059669;
+      --emerald-bg: #ecfdf5;
+      --crimson: #dc2626;
+      --crimson-bg: #fef2f2;
+      --amber: #d97706;
+      --amber-bg: #fffbeb;
+      --shadow: 0 1px 3px rgba(17, 24, 39, 0.06), 0 1px 2px rgba(17, 24, 39, 0.04);
+    }
+
+    * { box-sizing: border-box; font-family: 'Inter', system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); }
+
+    .topbar {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+      position: sticky;
+      top: 0;
+      z-index: 1000;
+    }
+
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand img { width: 40px; height: 40px; display: block; }
+    .brand h1 { margin: 0; font-size: 1.15rem; font-weight: 700; letter-spacing: -0.01em; color: var(--text); }
+    .brand .sub { font-size: 0.8rem; color: var(--subtle); margin-top: 2px; }
+
+    .topbar-right { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .live-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--muted);
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      border-radius: 999px;
+    }
+    .pulse-dot {
+      width: 8px; height: 8px; border-radius: 50%; background: var(--emerald);
+      box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.2);
+    }
+
+    .badge {
+      padding: 7px 14px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 0.82rem;
+      letter-spacing: 0.01em;
+    }
+    .badge.unlocked { background: var(--emerald-bg); color: var(--emerald); border: 1px solid #a7f3d0; }
+    .badge.locked { background: var(--crimson-bg); color: var(--crimson); border: 1px solid #fecaca; }
+
+    .container { max-width: 1360px; margin: 0 auto; padding: 20px 24px 32px; }
+
+    .alert-banner {
+      display: none;
+      background: var(--crimson-bg);
+      border: 1px solid #fca5a5;
+      border-left: 4px solid var(--crimson);
+      color: #991b1b;
+      padding: 12px 16px;
+      border-radius: 10px;
+      margin-bottom: 18px;
+      font-weight: 600;
+      font-size: 0.92rem;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(12, 1fr);
+      gap: 18px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+      box-shadow: var(--shadow);
+    }
+
+    .map-card { grid-column: span 8; }
+    .control-card { grid-column: span 4; display: flex; flex-direction: column; justify-content: space-between; }
+    .analytics-card { grid-column: span 6; }
+    .alerts-card { grid-column: span 6; }
+    .history-card { grid-column: span 12; }
+
+    @media (max-width: 1024px) {
+      .map-card, .control-card, .analytics-card, .alerts-card { grid-column: span 12; }
+    }
+
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+      gap: 10px;
+    }
+    .card h2 {
+      margin: 0;
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    #map {
+      width: 100%;
+      height: 380px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #e5e7eb;
+      z-index: 1;
+    }
+    #fallbackCanvas {
+      display: none;
+      width: 100%;
+      height: 380px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #f8fafc;
+    }
+
+    .map-footer {
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      color: var(--subtle);
+      font-size: 0.78rem;
+      margin-top: 10px;
+    }
+
+    .metrics { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    .metric {
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      padding: 12px;
+      border-radius: 10px;
+    }
+    .metric .label { font-size: 0.74rem; color: var(--subtle); font-weight: 600; text-transform: uppercase; }
+    .metric .val { font-size: 1.2rem; font-weight: 700; margin-top: 4px; color: var(--text); }
+
+    .gauge-wrap { display: flex; justify-content: center; margin: 10px 0 12px; }
+
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    button {
+      border: none;
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-weight: 600;
+      font-size: 0.85rem;
+      cursor: pointer;
+      transition: opacity 0.15s ease, transform 0.05s ease;
+    }
+    button:hover { opacity: 0.92; }
+    button:active { transform: translateY(1px); }
+
+    .btn-lock { background: var(--crimson); color: #ffffff; flex: 1; }
+    .btn-unlock { background: var(--emerald); color: #ffffff; flex: 1; }
+    .btn-primary { background: var(--primary); color: #ffffff; }
+    .btn-warn { background: var(--amber); color: #ffffff; }
+    .btn-outline {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    .log {
+      max-height: 230px;
+      overflow-y: auto;
+      font-size: 0.84rem;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .log-item {
+      background: var(--crimson-bg);
+      border: 1px solid #fecaca;
+      border-left: 3px solid var(--crimson);
+      padding: 9px 12px;
+      border-radius: 8px;
+      color: #7f1d1d;
+    }
+    .log-item .ts { color: var(--subtle); font-size: 0.74rem; margin-bottom: 2px; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
+    th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); }
+    th { color: var(--subtle); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.04em; background: var(--surface-muted); }
+
+    input[type="number"] {
+      padding: 6px 10px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      width: 90px;
+      font-size: 0.84rem;
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <img src="/logo.svg" alt="VeloGuard IoT Logo" />
+      <div>
+        <h1>VeloGuard IoT Telematics</h1>
+        <div class="sub">Real-Time GPS Tracking &amp; Remote Ignition Security</div>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <span class="live-pill"><span class="pulse-dot"></span> <span id="syncText">Live Telemetry</span></span>
+      <span id="statusBadge" class="badge unlocked">Engine Unlocked</span>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="alertBanner" class="alert-banner"></div>
+
+    <div class="grid">
+      <!-- Realistic GPS Map -->
+      <section class="card map-card">
+        <div class="card-header">
+          <h2>Live GPS Location &amp; Geofence (200 m Radius)</h2>
+          <button class="btn-outline" style="padding: 6px 10px; font-size: 0.76rem;" onclick="centerOnVehicle()">Center Map</button>
+        </div>
+        <div id="map"></div>
+        <canvas id="fallbackCanvas" width="760" height="380"></canvas>
+        <div class="map-footer">
+          <span>Amber Ring: 200 m Geofence Zone &bull; Teal Line: Live Route Trail</span>
+          <span id="coordsFooter">Base: 12.971600, 77.594600</span>
+        </div>
+      </section>
+
+      <!-- Telemetry & Ignition Control -->
+      <section class="card control-card">
+        <div>
+          <div class="card-header">
+            <h2>Telemetry &amp; Ignition Control</h2>
+          </div>
+
+          <div class="gauge-wrap">
+            <svg width="190" height="110" viewBox="0 0 190 110">
+              <path d="M 20 95 A 75 75 0 0 1 170 95" fill="none" stroke="#e2e8f0" stroke-width="14" stroke-linecap="round" />
+              <path id="speedArc" d="M 20 95 A 75 75 0 0 1 170 95" fill="none" stroke="#0f766e" stroke-width="14" stroke-linecap="round"
+                    stroke-dasharray="235.6" stroke-dashoffset="235.6" />
+              <text id="gaugeSpeedText" x="95" y="82" text-anchor="middle" font-size="24" font-weight="800" fill="#111827">0.0</text>
+              <text x="95" y="100" text-anchor="middle" font-size="11" font-weight="600" fill="#6b7280">km/h</text>
+            </svg>
+          </div>
+
+          <div class="metrics">
+            <div class="metric"><div class="label">Latitude</div><div class="val" id="latVal">12.971600</div></div>
+            <div class="metric"><div class="label">Longitude</div><div class="val" id="lonVal">77.594600</div></div>
+            <div class="metric"><div class="label">Speed</div><div class="val" id="spdVal">0.0 km/h</div></div>
+            <div class="metric"><div class="label">Relay Circuit</div><div class="val" id="relayVal">ON (Unlocked)</div></div>
+          </div>
+        </div>
+
+        <div class="btn-row">
+          <button class="btn-lock" onclick="sendControl('LOCK')">LOCK ENGINE</button>
+          <button class="btn-unlock" onclick="sendControl('UNLOCK')">UNLOCK ENGINE</button>
+        </div>
+      </section>
+
+      <!-- Route Analytics & Simulation -->
+      <section class="card analytics-card">
+        <div class="card-header">
+          <h2>Route Analytics &amp; Realistic Simulator (Steps 7 &amp; 10)</h2>
+        </div>
+        <div class="metrics">
+          <div class="metric"><div class="label">Total Distance</div><div class="val" id="distVal">0.000 km</div></div>
+          <div class="metric"><div class="label">Average Speed</div><div class="val" id="avgSpdVal">0.0 km/h</div></div>
+          <div class="metric"><div class="label">Idle Time</div><div class="val" id="idleVal">0 s</div></div>
+          <div class="metric"><div class="label">GPS Samples</div><div class="val" id="ptsVal">1</div></div>
+        </div>
+        <div class="btn-row">
+          <button class="btn-primary" id="driveBtn" onclick="simRealisticDrive()">Simulate Realistic Drive</button>
+          <button class="btn-warn" onclick="simGeofenceBreach()">Test Geofence Breach</button>
+          <button class="btn-lock" style="flex:0 1 auto;" onclick="simTheft()">Test Theft (Locked Move)</button>
+          <button class="btn-outline" onclick="resetSim()">Reset</button>
+        </div>
+      </section>
+
+      <!-- Security Alerts -->
+      <section class="card alerts-card">
+        <div class="card-header">
+          <h2>Security Alerts Log (Steps 6 &amp; 8)</h2>
+        </div>
+        <div id="alertLog" class="log"><div style="color:var(--subtle)">No security alerts recorded.</div></div>
+      </section>
+
+      <!-- Route History Table with Speed Filter (Step 7) -->
+      <section class="card history-card">
+        <div class="card-header">
+          <h2>Route History Log (Step 7)</h2>
+          <div style="display:flex; align-items:center; gap:8px; font-size:0.82rem; color:var(--muted);">
+            <label for="minSpeedFilter">Min Speed (km/h):</label>
+            <input type="number" id="minSpeedFilter" value="0" min="0" step="5" onchange="fetchState()" />
+          </div>
+        </div>
+        <div style="overflow-x:auto; max-height: 220px;">
+          <table>
+            <thead>
+              <tr>
+                <th>Timestamp (UTC)</th>
+                <th>Latitude</th>
+                <th>Longitude</th>
+                <th>Speed (km/h)</th>
+                <th>Engine State</th>
+              </tr>
+            </thead>
+            <tbody id="historyBody"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script>
+    let map = null;
+    let vehicleMarker = null;
+    let routePolyline = null;
+    let geofenceCircle = null;
+    let simTimer = null;
+
+    function initMap() {
+      if (typeof L === 'undefined') {
+        document.getElementById('map').style.display = 'none';
+        document.getElementById('fallbackCanvas').style.display = 'block';
+        return;
+      }
+      map = L.map('map').setView([12.9716, 77.5946], 16);
+
+      const streetLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '&copy; OpenStreetMap contributors'
+      }).addTo(map);
+
+      const satelliteLayer = L.tileLayer(
+        'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+        { maxZoom: 19, attribution: 'Tiles &copy; Esri' }
+      );
+
+      L.control.layers({ 'Street Map': streetLayer, 'Satellite': satelliteLayer }).addTo(map);
+
+      geofenceCircle = L.circle([12.9716, 77.5946], {
+        color: '#d97706',
+        fillColor: '#fef3c7',
+        fillOpacity: 0.18,
+        weight: 2,
+        dashArray: '6, 4',
+        radius: 200
+      }).addTo(map);
+
+      routePolyline = L.polyline([], { color: '#0f766e', weight: 4, opacity: 0.85 }).addTo(map);
+
+      const carIcon = L.divIcon({
+        className: 'custom-car-pin',
+        html: `<div id="carDot" style="width:18px;height:18px;border-radius:50%;background:#059669;border:3px solid #ffffff;box-shadow:0 2px 6px rgba(0,0,0,0.35);"></div>`,
+        iconSize: [18, 18],
+        iconAnchor: [9, 9]
+      });
+      vehicleMarker = L.marker([12.9716, 77.5946], { icon: carIcon }).addTo(map);
+    }
+
+    function centerOnVehicle() {
+      if (map && vehicleMarker) {
+        map.panTo(vehicleMarker.getLatLng());
+      }
+    }
+
+    async function fetchState() {
+      const res = await fetch('/api/state');
+      const data = await res.json();
+      renderState(data);
+    }
+
+    async function sendControl(command) {
+      const res = await fetch('/api/control', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({command})
+      });
+      renderState(await res.json());
+    }
+
+    async function postTelemetry(lat, lon, speed) {
+      const res = await fetch('/api/telemetry', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({lat, lon, speed})
+      });
+      renderState(await res.json());
+    }
+
+    function stopOngoingSim() {
+      if (simTimer) {
+        clearInterval(simTimer);
+        simTimer = null;
+      }
+    }
+
+    async function simRealisticDrive() {
+      stopOngoingSim();
+      await sendControl('UNLOCK');
+      // Realistic multi-point loop around Cubbon Park / MG Road, Bengaluru
+      const waypoints = [
+        [12.97160, 77.59460, 12.4],
+        [12.97185, 77.59482, 24.8],
+        [12.97210, 77.59505, 34.2],
+        [12.97238, 77.59530, 41.5],
+        [12.97265, 77.59515, 36.0],
+        [12.97282, 77.59485, 22.0],
+        [12.97270, 77.59455, 0.0],  // Brief traffic stop (idle)
+        [12.97240, 77.59445, 28.5],
+        [12.97205, 77.59450, 31.0],
+        [12.97175, 77.59458, 16.0]
+      ];
+      let idx = 0;
+      simTimer = setInterval(async () => {
+        if (idx >= waypoints.length) {
+          stopOngoingSim();
+          return;
+        }
+        const [lat, lon, spd] = waypoints[idx++];
+        await postTelemetry(lat, lon, spd);
+      }, 700);
+    }
+
+    async function simGeofenceBreach() {
+      stopOngoingSim();
+      await sendControl('UNLOCK');
+      await postTelemetry(12.9735, 77.5962, 44.0);
+      await postTelemetry(12.9749, 77.5978, 52.0);
+    }
+
+    async function simTheft() {
+      stopOngoingSim();
+      await sendControl('LOCK');
+      await postTelemetry(12.9722, 77.5952, 26.5);
+    }
+
+    async function resetSim() {
+      stopOngoingSim();
+      const res = await fetch('/api/reset', {method: 'POST'});
+      renderState(await res.json());
+    }
+
+    function renderState(d) {
+      document.getElementById('latVal').textContent = d.lat.toFixed(6);
+      document.getElementById('lonVal').textContent = d.lon.toFixed(6);
+      document.getElementById('spdVal').textContent = d.speed.toFixed(1) + ' km/h';
+      document.getElementById('relayVal').textContent = d.locked ? 'OFF (Locked)' : 'ON (Unlocked)';
+      document.getElementById('syncText').textContent = 'Updated ' + new Date().toLocaleTimeString();
+
+      // Speedometer arc (0 to 120 km/h)
+      const pct = Math.min(1, Math.max(0, d.speed / 120));
+      const arcLen = 235.6;
+      document.getElementById('speedArc').style.strokeDashoffset = (arcLen * (1 - pct)).toFixed(1);
+      document.getElementById('speedArc').style.stroke = d.speed > 80 ? '#dc2626' : '#0f766e';
+      document.getElementById('gaugeSpeedText').textContent = d.speed.toFixed(1);
+
+      const badge = document.getElementById('statusBadge');
+      badge.textContent = d.status;
+      badge.className = 'badge ' + (d.locked ? 'locked' : 'unlocked');
+
+      document.getElementById('distVal').textContent = d.analytics.total_distance_km.toFixed(3) + ' km';
+      document.getElementById('avgSpdVal').textContent = d.analytics.avg_speed_kmh.toFixed(1) + ' km/h';
+      document.getElementById('idleVal').textContent = d.analytics.idle_seconds + ' s';
+      document.getElementById('ptsVal').textContent = d.analytics.points;
+
+      const banner = document.getElementById('alertBanner');
+      const log = document.getElementById('alertLog');
+      if (d.alerts.length > 0) {
+        banner.style.display = 'block';
+        banner.textContent = d.alerts[0].message;
+        log.innerHTML = d.alerts.map(a =>
+          `<div class="log-item"><div class="ts">${a.timestamp}</div><div>${a.message}</div></div>`
+        ).join('');
+      } else {
+        banner.style.display = 'none';
+        log.innerHTML = '<div style="color:var(--subtle)">No security alerts recorded.</div>';
+      }
+
+      // Route history table with min speed filter
+      const minSpd = Number(document.getElementById('minSpeedFilter').value || 0);
+      const rows = d.history
+        .filter(p => Number(p.speed) >= minSpd)
+        .slice(-15)
+        .reverse()
+        .map(p => `
+          <tr>
+            <td>${p.timestamp}</td>
+            <td>${p.lat.toFixed(6)}</td>
+            <td>${p.lon.toFixed(6)}</td>
+            <td>${Number(p.speed).toFixed(1)}</td>
+            <td>${p.locked ? 'Locked' : 'Unlocked'}</td>
+          </tr>
+        `).join('');
+      document.getElementById('historyBody').innerHTML = rows || '<tr><td colspan="5" style="color:var(--subtle)">No matching points.</td></tr>';
+
+      // Update Leaflet or fallback canvas
+      if (map && vehicleMarker && routePolyline) {
+        const latlngs = d.history.map(p => [p.lat, p.lon]);
+        routePolyline.setLatLngs(latlngs);
+        vehicleMarker.setLatLng([d.lat, d.lon]);
+        vehicleMarker.bindPopup(
+          `<strong>Vehicle-1</strong><br/>Speed: ${d.speed.toFixed(1)} km/h<br/>Status: ${d.status}`
+        );
+        const dot = document.getElementById('carDot');
+        if (dot) dot.style.background = d.locked ? '#dc2626' : '#059669';
+      } else {
+        drawFallbackCanvas(d);
+      }
+    }
+
+    function drawFallbackCanvas(d) {
+      const canvas = document.getElementById('fallbackCanvas');
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width, h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+
+      // Light street-grid background
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.lineWidth = 1;
+      for (let x = 0; x < w; x += 40) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke(); }
+      for (let y = 0; y < h; y += 40) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
+
+      const scale = 32000;
+      const toX = lon => w / 2 + (lon - d.geofence.base_lon) * scale;
+      const toY = lat => h / 2 - (lat - d.geofence.base_lat) * scale;
+
+      ctx.save();
+      ctx.strokeStyle = '#d97706';
+      ctx.setLineDash([6, 4]);
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(w / 2, h / 2, d.geofence.threshold_deg * scale, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+
+      if (d.history.length > 1) {
+        ctx.strokeStyle = '#0f766e';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        d.history.forEach((p, idx) => {
+          const x = toX(p.lon), y = toY(p.lat);
+          if (idx === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+      }
+
+      const vx = toX(d.lon), vy = toY(d.lat);
+      ctx.fillStyle = d.locked ? '#dc2626' : '#059669';
+      ctx.beginPath();
+      ctx.arc(vx, vy, 8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+    }
+
+    initMap();
+    fetchState();
+    setInterval(fetchState, 2000);
+  </script>
+</body>
+</html>

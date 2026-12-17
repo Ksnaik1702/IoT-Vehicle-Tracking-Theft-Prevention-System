@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="none">
+  <defs>
+    <linearGradient id="shieldGrad" x1="8" y1="6" x2="56" y2="58" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0F766E" />
+      <stop offset="100%" stop-color="#115E59" />
+    </linearGradient>
+  </defs>
+  <!-- Outer Security Shield -->
+  <path d="M32 5L10 14V30C10 44.5 19.5 55.2 32 59C44.5 55.2 54 44.5 54 30V14L32 5Z" fill="url(#shieldGrad)" />
+  <path d="M32 9L14 16.5V30C14 42.1 21.8 51.2 32 54.6C42.2 51.2 50 42.1 50 30V16.5L32 9Z" stroke="#CCFBF1" stroke-opacity="0.35" stroke-width="1.5" />
+  <!-- GPS Signal Arcs -->
+  <path d="M23 22C25.5 19.5 28.6 18.2 32 18.2C35.4 18.2 38.5 19.5 41 22" stroke="#99F6E4" stroke-width="2.2" stroke-linecap="round" />
+  <!-- Location Pin -->
+  <path d="M32 21C27.03 21 23 25.03 23 30C23 36.5 32 46 32 46C32 46 41 36.5 41 30C41 25.03 36.97 21 32 21Z" fill="#FFFFFF" />
+  <!-- Inner Telemetry Dot -->
+  <circle cx="32" cy="30" r="3.6" fill="#0F766E" />
+</svg>

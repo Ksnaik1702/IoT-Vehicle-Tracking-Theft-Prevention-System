@@ -1,0 +1,27 @@
+{
+  "vehicles": {
+    "vehicleNode1": {
+      "current": {
+        "lat": 12.9716,
+        "lon": 77.5946,
+        "speed": 0.0,
+        "locked": false,
+        "status": "Engine Unlocked",
+        "updated_at": "2026-12-16T16:15:00Z"
+      },
+      "geofence": {
+        "base_lat": 12.9716,
+        "base_lon": 77.5946,
+        "radius_deg": 0.002
+      },
+      "history": {
+        "2026-12-16T16:15:00Z": {
+          "lat": 12.9716,
+          "lon": 77.5946,
+          "speed": 0.0,
+          "locked": false
+        }
+      }
+    }
+  }
+}
